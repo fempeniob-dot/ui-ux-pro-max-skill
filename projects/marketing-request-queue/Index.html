@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing Request Queue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F6F8; --card:#FFFFFF; --ink:#0F172A; --ink-2:#334155; --muted:#64748B;
+  --line:#E2E8F0; --line-2:#CBD5E1; --soft:#F1F5F9;
+  --brand:#1D4ED8; --brand-ink:#FFFFFF; --brand-soft:#DBEAFE;
+  --crit:#B91C1C; --crit-soft:#FEE2E2;
+  --urg:#B45309;  --urg-soft:#FEF3C7;
+  --norm:#1E40AF; --norm-soft:#DBEAFE;
+  --ok:#15803D;   --ok-soft:#DCFCE7;
+  --prog:#1D4ED8; --prog-soft:#DBEAFE;
+  --rev:#6D28D9;  --rev-soft:#EDE9FE;
+  --idle:#475569; --idle-soft:#E2E8F0;
+  --radius:12px; --shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.04);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B1120; --card:#111827; --ink:#F1F5F9; --ink-2:#CBD5E1; --muted:#94A3B8;
+    --line:#1F2937; --line-2:#334155; --soft:#0F172A;
+    --brand:#3B82F6; --brand-ink:#FFFFFF; --brand-soft:#172554;
+    --crit:#F87171; --crit-soft:#3B1212; --urg:#FBBF24; --urg-soft:#3A2A08;
+    --norm:#93C5FD; --norm-soft:#172554; --ok:#4ADE80; --ok-soft:#0C2A17;
+    --prog:#93C5FD; --prog-soft:#172554; --rev:#C4B5FD; --rev-soft:#2A1E4F;
+    --idle:#94A3B8; --idle-soft:#1E293B; --shadow:none; color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Fira Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:"Fira Code",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+a{color:var(--brand)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+
+/* Top bar */
+.top{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.top .wrap{display:flex;align-items:center;gap:16px;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em}
+.logo svg{flex:none}
+.tabs{display:flex;gap:4px;margin-left:12px}
+.tab{background:none;border:0;padding:8px 12px;border-radius:8px;color:var(--muted);font-weight:500;cursor:pointer}
+.tab:hover{color:var(--ink);background:var(--soft)}
+.tab[aria-selected="true"]{color:var(--ink);background:var(--soft)}
+.who{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);background:var(--card);padding:9px 14px;border-radius:9px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.sm{padding:6px 10px;font-size:13px}
+@media (max-width:760px){.tabs .tab span{display:none}.who{display:none}.top .wrap{gap:8px}.tabs{margin-left:auto}}
+@media (max-width:520px){#appName{display:none}#newBtn .lbl-long{display:none}}
+
+main.wrap{padding:28px 16px 64px}
+.view[hidden]{display:none}
+
+/* Headline */
+.headline{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+.headline h1{font-size:28px;line-height:1.2;margin:0;letter-spacing:-.02em}
+.headline h1 .mono{color:var(--brand)}
+.headline p{margin:6px 0 0;color:var(--muted)}
+.updated{color:var(--muted);font-size:13px}
+
+/* Stat tiles */
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+@media (max-width:1000px){.stats{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow)}
+.stat .k{font-size:12px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.stat .v{font-size:28px;font-weight:600;line-height:1.2;margin-top:4px}
+.stat .s{font-size:12px;color:var(--muted)}
+.stat.alert .v{color:var(--crit)}
+.slots{display:flex;gap:4px;margin-top:10px}
+.slots i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.slots i.on{background:var(--crit)}
+
+/* Panels */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width:1000px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.panel-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.panel-h h2{font-size:16px;margin:0;margin-right:auto}
+.panel-b{padding:16px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line-2);background:var(--card);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--ink-2)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.search{border:1px solid var(--line-2);background:var(--card);border-radius:8px;padding:6px 10px;width:200px;font-size:14px}
+@media (max-width:520px){.search{width:100%}}
+
+/* Queue table */
+table.q{width:100%;border-collapse:collapse}
+.q th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:500;text-align:left;padding:10px 16px;border-bottom:1px solid var(--line);white-space:nowrap}
+.q td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+.q tr:last-child td{border-bottom:0}
+.q tbody tr{cursor:pointer;transition:background .12s}
+.q tbody tr:hover{background:var(--soft)}
+.q tr.mine td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.pos{font-weight:600;color:var(--muted)}
+.t1{font-weight:600}
+.t2{font-size:13px;color:var(--muted)}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+@media (max-width:760px){
+  .q thead{display:none}
+  .q, .q tbody, .q tr, .q td{display:block;width:100%}
+  .q tr{padding:12px 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+  .q td{padding:0;border:0}
+  .q td.c-pos{grid-row:span 4}
+  .q tr.mine td:first-child{box-shadow:none}
+  .q tr.mine{box-shadow:inset 3px 0 0 var(--brand)}
+}
+
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.p-Critical{color:var(--crit);background:var(--crit-soft)}
+.p-Urgent{color:var(--urg);background:var(--urg-soft)}
+.p-Normal{color:var(--norm);background:var(--norm-soft)}
+.s-Queued{color:var(--urg);background:var(--urg-soft)}
+.s-In-Progress{color:var(--prog);background:var(--prog-soft)}
+.s-For-Review{color:var(--rev);background:var(--rev-soft)}
+.s-Done{color:var(--ok);background:var(--ok-soft)}
+.s-On-Hold,.s-Declined{color:var(--idle);background:var(--idle-soft)}
+.badge.plain::before{display:none}
+.late{color:var(--crit);font-weight:600}
+.changed{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* Side lists */
+.side{display:grid;gap:16px}
+.bars{display:grid;gap:12px}
+.bar-row{display:grid;grid-template-columns:72px 1fr 28px;align-items:center;gap:10px;font-size:14px}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px}
+.done-list{list-style:none;margin:0;padding:0}
+.done-list li{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.done-list li:last-child{border-bottom:0}
+.rules{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:14px}
+.rules li{display:flex;justify-content:space-between;gap:8px}
+
+/* Form */
+.form{max-width:760px;margin:0 auto}
+.form h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.form .lede{color:var(--muted);margin:0 0 20px}
+.fieldset{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.fieldset h2{font-size:15px;margin:0 0 14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:620px){.row{grid-template-columns:1fr}}
+.f{display:grid;gap:6px;margin-bottom:14px}
+.f:last-child{margin-bottom:0}
+.f label,.lbl{font-size:14px;font-weight:600}
+.f .help{font-size:13px;color:var(--muted)}
+.f input,.f select,.f textarea{border:1px solid var(--line-2);background:var(--card);border-radius:8px;padding:9px 11px;width:100%}
+.f input,.f select{height:42px}
+.f textarea{min-height:96px;resize:vertical}
+.f .err{font-size:13px;color:var(--crit)}
+.prio{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:620px){.prio{grid-template-columns:1fr}}
+.prio label{border:1.5px solid var(--line-2);border-radius:10px;padding:12px 14px;cursor:pointer;display:grid;gap:4px;transition:border-color .15s,background .15s}
+.prio input{position:absolute;opacity:0;pointer-events:none}
+.prio label:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+.prio label:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.prio label.off{opacity:.5;cursor:not-allowed}
+.prio .n{font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.prio .d{font-size:13px;color:var(--ink-2)}
+.prio .h{font-size:12px;color:var(--muted)}
+.notice{border-radius:10px;padding:12px 14px;font-size:14px;display:flex;gap:10px;align-items:flex-start;margin-bottom:16px}
+.notice svg{flex:none;margin-top:2px}
+.notice.info{background:var(--brand-soft);color:var(--ink)}
+.notice.warn{background:var(--urg-soft);color:var(--ink)}
+.notice.bad{background:var(--crit-soft);color:var(--ink)}
+.drop{border:1.5px dashed var(--line-2);border-radius:10px;padding:22px;text-align:center;color:var(--muted);cursor:pointer;transition:border-color .15s,background .15s}
+.drop.over,.drop:hover{border-color:var(--brand);background:var(--brand-soft);color:var(--ink)}
+.drop strong{color:var(--ink)}
+.files{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.files li{display:flex;align-items:center;gap:10px;font-size:14px;background:var(--soft);border-radius:8px;padding:6px 10px}
+.files li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files li.bad{color:var(--crit)}
+.x{background:none;border:0;cursor:pointer;color:var(--muted);padding:2px;display:flex}
+.submit-row{display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.progress{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;flex:1}
+.progress i{display:block;height:100%;width:0;background:var(--brand);transition:width .2s}
+
+/* Success */
+.success{max-width:560px;margin:40px auto;text-align:center}
+.success .big{font-size:56px;font-weight:600;line-height:1;color:var(--brand)}
+.success h1{font-size:24px;margin:12px 0 8px}
+.success p{color:var(--muted)}
+
+/* Drawer */
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--card);z-index:41;transform:translateX(100%);transition:transform .22s ease;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.drawer.on{transform:none}
+.drawer-h{display:flex;align-items:flex-start;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.drawer-h h2{margin:2px 0 0;font-size:18px;line-height:1.3}
+.drawer-b{padding:20px;overflow:auto;flex:1}
+dl.kv{display:grid;grid-template-columns:140px 1fr;gap:10px 14px;margin:0 0 18px;font-size:14px}
+dl.kv dt{color:var(--muted)}
+dl.kv dd{margin:0}
+.block{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:14px;white-space:pre-wrap;margin:0 0 14px}
+.block .lbl{display:block;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;font-weight:500}
+.admin{border-top:1px solid var(--line);margin-top:8px;padding-top:18px}
+.admin h3{font-size:15px;margin:0 0 12px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--card);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:all .2s;z-index:60;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.toast.bad{background:var(--crit);color:#fff}
+.loading{padding:80px 0;text-align:center;color:var(--muted)}
+.demo{background:var(--urg-soft);color:var(--ink);font-size:13px;text-align:center;padding:6px 16px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo" hidden>Demo mode — sample data. Deploy with Google Apps Script to use your real Drive and Sheet.</div>
+<header class="top">
+  <div class="wrap">
+    <div class="logo">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--brand)"/><path d="M8 10h12M8 14h8M8 18h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span id="appName">Marketing Queue</span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-view="queue" aria-selected="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
+        <span>Queue</span></button>
+      <button class="tab" role="tab" data-view="mine" aria-selected="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="vertical-align:-3px"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span>My requests</span></button>
+    </nav>
+    <span class="who" id="who"></span>
+    <button class="btn primary" data-view="new" id="newBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>New<span class="lbl-long"> request</span></span></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="loading" class="loading">Loading the queue…</div>
+
+  <!-- QUEUE -->
+  <section class="view" id="view-queue" hidden>
+    <div class="headline">
+      <div>
+        <h1><span class="mono" id="hActive">0</span> requests in the Marketing queue</h1>
+        <p id="hSub"></p>
+      </div>
+      <span class="updated" id="updated"></span>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="grid">
+      <div class="panel">
+        <div class="panel-h">
+          <h2>Work queue</h2>
+          <div class="chips" id="filters"></div>
+          <input class="search" id="search" type="search" placeholder="Search title, ID, team…" aria-label="Search requests">
+        </div>
+        <table class="q">
+          <thead><tr><th>#</th><th>Request</th><th>Requested by</th><th>Priority</th><th>Deadline</th><th>Status</th></tr></thead>
+          <tbody id="qBody"></tbody>
+        </table>
+      </div>
+
+      <aside class="side">
+        <div class="panel">
+          <div class="panel-h"><h2>Open work by priority</h2></div>
+          <div class="panel-b bars" id="bars"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Recently completed</h2></div>
+          <div class="panel-b"><ul class="done-list" id="doneList"></ul></div>
+        </div>
+        <div class="panel">
+          <div class="panel-h"><h2>Lead times</h2></div>
+          <div class="panel-b">
+            <ul class="rules" id="rules"></ul>
+            <p class="t2" style="margin:12px 0 0">Counted in working days, excluding weekends and holidays. Same-day requests aren't accepted.</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- MINE -->
+  <section class="view" id="view-mine" hidden>
+    <div class="headline"><div><h1>My requests</h1><p>Where your requests are in line, and any notes from Marketing.</p></div></div>
+    <div class="panel">
+      <table class="q">
+        <thead><tr><th>#</th><th>Request</th><th>Submitted</th><th>Priority</th><th>Deadline</th><th>Status</th></tr></thead>
+        <tbody id="mineBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- NEW -->
+  <section class="view" id="view-new" hidden>
+    <form class="form" id="form" novalidate>
+      <h1>New marketing request</h1>
+      <p class="lede">Your files go straight to Marketing's Drive and your request joins the queue below. You'll get an email when its status changes.</p>
+
+      <div class="notice info" id="aheadNote"></div>
+
+      <div class="fieldset">
+        <h2>About you</h2>
+        <div class="row">
+          <div class="f"><label for="fName">Your name</label><input id="fName" name="name" required autocomplete="name"></div>
+          <div class="f"><label for="fDept">Team / Department</label><select id="fDept" name="department" required></select></div>
+        </div>
+      </div>
+
+      <div class="fieldset">
+        <h2>What do you need?</h2>
+        <div class="f"><label for="fTitle">Title</label><input id="fTitle" name="title" required maxlength="120" placeholder="e.g. Repost Tower B turnover photos on FB + IG"></div>
+        <div class="f"><label for="fType">Type of request</label><select id="fType" name="type" required></select></div>
+        <div class="f"><label for="fDesc">Details</label>
+          <textarea id="fDesc" name="description" required placeholder="What should it say? Which channels? Sizes? Any copy to use? Who approves it?"></textarea></div>
+      </div>
+
+      <div class="fieldset">
+        <h2>Priority and deadline</h2>
+        <div class="prio" id="prio" role="radiogroup" aria-label="Priority"></div>
+        <div class="f" style="margin-top:14px" id="whyWrap" hidden>
+          <label for="fWhy">Why is this <span id="whyLvl"></span>?</label>
+          <span class="help">Marketing reviews this and may change the priority. Be specific: what happens if it's late?</span>
+          <textarea id="fWhy" name="justification" placeholder="e.g. Turnover ceremony is on Dec 12 and the invite must go out by the 9th."></textarea>
+        </div>
+        <div class="f" style="margin-top:14px">
+          <label for="fDeadline">Needed by</label>
+          <input id="fDeadline" name="deadline" type="date" required>
+          <span class="help" id="deadlineHelp"></span>
+        </div>
+      </div>
+
+      <div class="fieldset">
+        <h2>Photos and files</h2>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add files">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <div><strong>Drop photos here</strong> or click to choose</div>
+          <div class="t2" id="dropHint"></div>
+        </div>
+        <input type="file" id="fileInput" multiple hidden>
+        <ul class="files" id="fileList"></ul>
+        <div class="f" style="margin-top:14px"><label for="fLinks">Links (optional)</label>
+          <span class="help">Large videos, Google Drive folders, or reference posts. One per line.</span>
+          <textarea id="fLinks" name="links" style="min-height:64px"></textarea></div>
+      </div>
+
+      <div class="notice bad" id="formErr" hidden></div>
+      <div class="submit-row">
+        <div class="progress" id="prog" hidden><i></i></div>
+        <span class="t2" id="progTxt"></span>
+        <button class="btn primary" id="submitBtn" type="submit">Add to queue</button>
+      </div>
+    </form>
+
+    <div class="success" id="success" hidden>
+      <div class="t2">You're number</div>
+      <div class="big mono" id="sPos">#1</div>
+      <h1 id="sTitle">Request received</h1>
+      <p id="sText"></p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:18px">
+        <button class="btn" data-view="queue">See the queue</button>
+        <button class="btn primary" id="anotherBtn">Submit another</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true">
+  <div class="drawer-h">
+    <div style="flex:1;min-width:0">
+      <div class="t2 mono" id="dId"></div>
+      <h2 id="dTitle"></h2>
+    </div>
+    <button class="x" id="dClose" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="drawer-b" id="dBody"></div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ───────────── Backend bridge (Apps Script, or demo data when opened locally) ───────────── */
+const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
+function api(fn, ...args){
+  if (!IS_GAS) return Demo[fn](...args);
+  return new Promise((resolve, reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(e => reject(new Error(e && e.message || e)))[fn](...args);
+  });
+}
+
+/* ───────────── State ───────────── */
+let D = null;                 // app data from server
+let view = 'queue';
+let filter = 'active';
+let files = [];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug = s => String(s).replace(/\s+/g,'-');
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDate = ymd => { if(!ymd) return '—'; const [y,m,d] = ymd.slice(0,10).split('-').map(Number); return MONTHS[m-1]+' '+d+(y!==Number(D.today.slice(0,4))?', '+y:''); };
+const daysBetween = (a,b) => Math.round((Date.UTC(...ymdParts(b)) - Date.UTC(...ymdParts(a)))/864e5);
+function ymdParts(s){ const [y,m,d]=s.slice(0,10).split('-').map(Number); return [y,m-1,d]; }
+function relDeadline(r){
+  if (!D.config.activeStatuses.includes(r.status)) return '';
+  const n = daysBetween(D.today, r.deadline);
+  if (n < 0) return `<span class="late">${-n} day${n===-1?'':'s'} overdue</span>`;
+  if (n === 0) return '<span class="late">due today</span>';
+  return `in ${n} day${n===1?'':'s'}`;
+}
+const badge = (cls, txt) => `<span class="badge ${cls}">${esc(txt)}</span>`;
+const pBadge = p => badge('p-'+slug(p), p);
+const sBadge = s => badge('s-'+slug(s), s);
+const pr = name => D.config.priorities.find(p => p.name === name) || {};
+
+function toast(msg, bad){
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (bad?' bad':'');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.className = 'toast', 3800);
+}
+
+/* ───────────── Boot ───────────── */
+async function load(){
+  try {
+    D = await api('getAppData');
+    $('#loading').hidden = true;
+    $('#demoBar').hidden = IS_GAS;
+    $('#appName').textContent = D.config.appName;
+    document.title = D.config.appName;
+    $('#who').textContent = D.user.email + (D.user.isAdmin ? ' · Marketing' : '');
+    buildForm();
+    render();
+  } catch(e){ $('#loading').textContent = 'Could not load: ' + e.message; }
+}
+
+function show(v){
+  view = v;
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === v)));
+  ['queue','mine','new'].forEach(k => $('#view-'+k).hidden = k !== v);
+  if (v === 'new'){ $('#form').hidden = false; $('#success').hidden = true; updateFormHints(); }
+  window.scrollTo(0,0);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) show(b.dataset.view); });
+
+function render(){
+  renderQueue(); renderMine(); updateFormHints();
+  $('#updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  if (!$('#view-queue').hidden || !$('#view-mine').hidden || !$('#view-new').hidden) return;
+  show(view);
+}
+
+/* ───────────── Queue dashboard ───────────── */
+function renderQueue(){
+  const C = D.config, R = D.requests;
+  const active = R.filter(r => C.activeStatuses.includes(r.status));
+  const by = s => R.filter(r => r.status === s).length;
+  const done30 = R.filter(r => r.status === 'Done' && r.completedAt && daysBetween(r.completedAt.slice(0,10), D.today) <= 30);
+  const overdue = active.filter(r => r.overdue).length;
+  const turn = done30.length ? (done30.reduce((s,r) => s + Math.max(0, daysBetween(r.submittedAt.slice(0,10), r.completedAt.slice(0,10))), 0) / done30.length) : null;
+
+  $('#hActive').textContent = active.length;
+  $('#hSub').textContent = `Marketing completed ${done30.length} request${done30.length===1?'':'s'} in the last 30 days. New work is lined up by priority, then deadline.`;
+
+  const cap = C.criticalCap, used = D.criticalOpen;
+  $('#stats').innerHTML = [
+    stat('Queued', by('Queued'), 'waiting to start'),
+    stat('In progress', by('In Progress'), 'being worked on'),
+    stat('For review', by('For Review'), 'waiting on approval'),
+    stat('Done · 30 days', done30.length, turn==null ? 'no completions yet' : `avg ${turn.toFixed(1)} days to finish`),
+    stat('Overdue', overdue, overdue ? 'past deadline' : 'none past deadline', overdue>0),
+    `<div class="stat"><div class="k">Critical slots</div><div class="v mono">${used}<span class="t2">/${cap}</span></div>
+      <div class="slots" aria-hidden="true">${Array.from({length:cap},(_,i)=>`<i class="${i<used?'on':''}"></i>`).join('')}</div></div>`,
+  ].join('');
+
+  // filters
+  const F = [['active','Open',active.length],['Queued','Queued',by('Queued')],['In Progress','In progress',by('In Progress')],['For Review','For review',by('For Review')],['Done','Done',by('Done')],['other','On hold / declined',by('On Hold')+by('Declined')]];
+  $('#filters').innerHTML = F.map(([k,l,n]) => `<button class="chip" aria-pressed="${filter===k}" data-f="${k}">${l} <span class="mono">${n}</span></button>`).join('');
+
+  const q = $('#search').value.trim().toLowerCase();
+  let list = R.filter(r => filter==='active' ? C.activeStatuses.includes(r.status)
+    : filter==='other' ? ['On Hold','Declined'].includes(r.status) : r.status === filter);
+  if (q) list = list.filter(r => [r.id,r.title,r.type,r.name,r.department,r.assignedTo].join(' ').toLowerCase().includes(q));
+  list.sort((a,b) => (a.position??1e9)-(b.position??1e9) || (b.completedAt||b.updatedAt).localeCompare(a.completedAt||a.updatedAt));
+
+  $('#qBody').innerHTML = list.length ? list.map(rowHtml).join('')
+    : `<tr><td colspan="6" class="empty">${q ? 'No requests match your search.' : 'Nothing here.'}</td></tr>`;
+
+  // priority bars
+  const max = Math.max(1, ...C.priorities.map(p => active.filter(r => r.priority===p.name).length));
+  const colors = {Critical:'var(--crit)', Urgent:'var(--urg)', Normal:'var(--norm)'};
+  $('#bars').innerHTML = C.priorities.map(p => { const n = active.filter(r => r.priority===p.name).length;
+    return `<div class="bar-row"><span>${esc(p.name)}</span><span class="bar"><i style="width:${n/max*100}%;background:${colors[p.name]||'var(--brand)'}"></i></span><span class="mono" style="text-align:right">${n}</span></div>`; }).join('');
+
+  const recent = R.filter(r => r.status==='Done').sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||'')).slice(0,5);
+  $('#doneList').innerHTML = recent.length ? recent.map(r => `<li><div class="t1">${esc(r.title)}</div><div class="t2">${esc(r.department)} · done ${fmtDate(r.completedAt)}</div></li>`).join('')
+    : '<li class="t2">Completed work shows up here.</li>';
+
+  $('#rules').innerHTML = C.priorities.map(p => `<li>${pBadge(p.name)}<span><b>${p.days}</b> working days min.</span></li>`).join('')
+    + `<li><span class="t2">Critical requests open at once</span><span><b>${cap}</b> max</span></li>`;
+}
+const stat = (k,v,s,alert) => `<div class="stat${alert?' alert':''}"><div class="k">${k}</div><div class="v mono">${v}</div><div class="s">${s}</div></div>`;
+
+function rowHtml(r){
+  const changed = r.priority !== r.requestedPriority ? `<div class="changed">Was ${esc(r.requestedPriority)}</div>`
+    : r.deadline !== r.requestedDeadline ? `<div class="changed">Moved from ${fmtDate(r.requestedDeadline)}</div>` : '';
+  return `<tr data-id="${esc(r.id)}" class="${r.mine?'mine':''}" tabindex="0">
+    <td class="c-pos"><span class="pos mono">${r.position ? '#'+r.position : '—'}</span></td>
+    <td><div class="t1">${esc(r.title)}</div><div class="t2"><span class="mono">${esc(r.id)}</span> · ${esc(r.type)}${r.assignedTo?' · '+esc(r.assignedTo):''}</div></td>
+    <td><div>${esc(r.name)}</div><div class="t2">${esc(r.department)}</div></td>
+    <td>${pBadge(r.priority)}${r.priority !== r.requestedPriority ? `<div class="changed">Was ${esc(r.requestedPriority)}</div>`:''}</td>
+    <td><div>${fmtDate(r.deadline)}</div><div class="t2">${relDeadline(r)}</div>${r.priority === r.requestedPriority && r.deadline !== r.requestedDeadline ? changed : ''}</td>
+    <td>${sBadge(r.status)}</td></tr>`;
+}
+$('#filters').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if(!b) return; filter = b.dataset.f; renderQueue(); });
+$('#search').addEventListener('input', renderQueue);
+document.addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) openDrawer(tr.dataset.id); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openDrawer(e.target.dataset.id);
+  if (e.key === 'Escape') closeDrawer();
+});
+
+/* ───────────── My requests ───────────── */
+function renderMine(){
+  const mine = D.requests.filter(r => r.mine).sort((a,b) => b.submittedAt.localeCompare(a.submittedAt));
+  $('#mineBody').innerHTML = mine.length ? mine.map(r => `<tr data-id="${esc(r.id)}" tabindex="0">
+      <td class="c-pos"><span class="pos mono">${r.position ? '#'+r.position : '—'}</span></td>
+      <td><div class="t1">${esc(r.title)}</div><div class="t2"><span class="mono">${esc(r.id)}</span> · ${esc(r.type)}</div>${r.note?`<div class="changed">Marketing: ${esc(r.note)}</div>`:''}</td>
+      <td>${fmtDate(r.submittedAt)}</td>
+      <td>${pBadge(r.priority)}${r.priority!==r.requestedPriority?`<div class="changed">Was ${esc(r.requestedPriority)}</div>`:''}</td>
+      <td><div>${fmtDate(r.deadline)}</div><div class="t2">${relDeadline(r)}</div></td>
+      <td>${sBadge(r.status)}</td></tr>`).join('')
+    : `<tr><td colspan="6" class="empty">You haven't submitted anything yet. <a href="#" data-view="new">Make a request</a>.</td></tr>`;
+}
+
+/* ───────────── Drawer (details + Marketing controls) ───────────── */
+function openDrawer(id){
+  const r = D.requests.find(x => x.id === id); if (!r) return;
+  const C = D.config;
+  $('#dId').textContent = r.id + ' · ' + r.type;
+  $('#dTitle').textContent = r.title;
+  let h = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">${pBadge(r.priority)}${sBadge(r.status)}${r.position?`<span class="badge" style="background:var(--soft);color:var(--ink-2)">#${r.position} in queue</span>`:''}</div>
+    <dl class="kv">
+      <dt>Requested by</dt><dd>${esc(r.name)} · ${esc(r.department)}${r.email?`<div class="t2">${esc(r.email)}</div>`:''}</dd>
+      <dt>Submitted</dt><dd>${fmtDate(r.submittedAt)}</dd>
+      <dt>Deadline</dt><dd>${fmtDate(r.deadline)} <span class="t2">${relDeadline(r)}</span>${r.deadline!==r.requestedDeadline?`<div class="t2">Originally asked for ${fmtDate(r.requestedDeadline)}</div>`:''}</dd>
+      ${r.priority!==r.requestedPriority?`<dt>Priority change</dt><dd>${esc(r.requestedPriority)} → ${esc(r.priority)}</dd>`:''}
+      ${r.assignedTo?`<dt>Assigned to</dt><dd>${esc(r.assignedTo)}</dd>`:''}
+      ${r.completedAt?`<dt>Completed</dt><dd>${fmtDate(r.completedAt)}</dd>`:''}
+      ${r.folderUrl?`<dt>Files</dt><dd><a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">${r.fileCount} file${r.fileCount===1?'':'s'} in Drive ↗</a></dd>`:''}
+    </dl>`;
+  if (r.justification) h += `<div class="block"><span class="lbl">Why ${esc(r.requestedPriority)}</span>${esc(r.justification)}</div>`;
+  if (r.note) h += `<div class="block" style="background:var(--brand-soft)"><span class="lbl">Note from Marketing</span>${esc(r.note)}</div>`;
+  if (r.description) h += `<div class="block"><span class="lbl">Details</span>${esc(r.description)}</div>`;
+  if (r.links) h += `<div class="block"><span class="lbl">Links</span>${esc(r.links)}</div>`;
+  if (!r.description && !r.mine && !D.user.isAdmin) h += `<p class="t2">Details and files are only visible to the requester and Marketing.</p>`;
+
+  if (D.user.isAdmin){
+    h += `<form class="admin" id="adminForm"><h3>Manage request</h3>
+      <div class="row">
+        <div class="f"><label for="aStatus">Status</label><select id="aStatus">${C.statuses.map(s=>`<option ${s===r.status?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
+        <div class="f"><label for="aPrio">Priority</label><select id="aPrio">${C.priorities.map(p=>`<option ${p.name===r.priority?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+      </div>
+      <div class="row">
+        <div class="f"><label for="aDeadline">Deadline</label><input id="aDeadline" type="date" value="${esc(r.deadline)}"></div>
+        <div class="f"><label for="aAssign">Assigned to</label><input id="aAssign" value="${esc(r.assignedTo)}" placeholder="e.g. Ana (Design)"></div>
+      </div>
+      <div class="f"><label for="aNote">Note to requester</label>
+        <span class="help">Required when you change the priority or deadline. The requester sees it and gets it by email.</span>
+        <textarea id="aNote" style="min-height:72px">${esc(r.note)}</textarea></div>
+      <div class="notice bad" id="aErr" hidden></div>
+      <div class="submit-row"><button class="btn primary" type="submit">Save changes</button></div>
+    </form>`;
+  }
+  $('#dBody').innerHTML = h;
+  if (D.user.isAdmin) $('#adminForm').addEventListener('submit', e => saveAdmin(e, r));
+  $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden','false');
+  setTimeout(() => $('#dClose').focus(), 50);
+}
+function closeDrawer(){ $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#drawer').setAttribute('aria-hidden','true'); }
+$('#dClose').addEventListener('click', closeDrawer);
+$('#scrim').addEventListener('click', closeDrawer);
+
+async function saveAdmin(e, r){
+  e.preventDefault();
+  const ch = { status: $('#aStatus').value, priority: $('#aPrio').value, deadline: $('#aDeadline').value, assignedTo: $('#aAssign').value, note: $('#aNote').value };
+  const err = $('#aErr'); err.hidden = true;
+  if ((ch.priority !== r.priority || ch.deadline !== r.deadline) && !ch.note.trim()){
+    err.textContent = 'Add a note explaining the priority or deadline change.'; err.hidden = false; $('#aNote').focus(); return;
+  }
+  const btn = e.submitter; btn.disabled = true; btn.textContent = 'Saving…';
+  try { D = await api('updateRequest', r.id, ch); render(); closeDrawer(); toast(r.id + ' updated'); }
+  catch(x){ err.textContent = x.message; err.hidden = false; }
+  finally { btn.disabled = false; btn.textContent = 'Save changes'; }
+}
+
+/* ───────────── New request form ───────────── */
+function buildForm(){
+  const C = D.config;
+  $('#fDept').innerHTML = '<option value="">Choose…</option>' + C.departments.map(d => `<option>${esc(d)}</option>`).join('');
+  $('#fType').innerHTML = '<option value="">Choose…</option>' + C.types.map(t => `<option>${esc(t)}</option>`).join('');
+  $('#dropHint').textContent = `Photos, videos, PDFs · up to ${C.maxFileMb} MB each`;
+  try { const n = localStorage.getItem('mq_name'), d = localStorage.getItem('mq_dept'); if (n) $('#fName').value = n; if (d) $('#fDept').value = d; } catch(_){}
+  renderPrio('Normal');
+}
+function renderPrio(selected){
+  const C = D.config, full = D.criticalOpen >= C.criticalCap;
+  $('#prio').innerHTML = C.priorities.map(p => {
+    const off = p.name === 'Critical' && full;
+    return `<label class="${off?'off':''}"><input type="radio" name="priority" value="${esc(p.name)}" ${p.name===selected&&!off?'checked':''} ${off?'disabled':''}>
+      <span class="n">${esc(p.name)} ${pBadge(p.days+' days')}</span>
+      <span class="d">${off ? `All ${C.criticalCap} Critical slots are in use` : `Earliest: ${fmtDate(C.earliest[p.name])}`}</span>
+      <span class="h">${esc(p.hint)}</span></label>`; }).join('');
+  // show the day count as a neutral chip, not a priority colour
+  $('#prio').querySelectorAll('.badge').forEach(b => { b.className = 'badge plain'; b.style.cssText = 'background:var(--soft);color:var(--ink-2);font-weight:500'; });
+}
+$('#prio').addEventListener('change', updateFormHints);
+
+function selPrio(){ const el = document.querySelector('input[name="priority"]:checked'); return el ? el.value : ''; }
+function updateFormHints(){
+  if (!D) return;
+  const C = D.config, p = pr(selPrio());
+  const active = D.requests.filter(r => C.activeStatuses.includes(r.status));
+  const ahead = p.rank ? active.filter(r => pr(r.priority).rank <= p.rank).length : active.length;
+  $('#aheadNote').innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    <div><b>${active.length} request${active.length===1?' is':'s are'} already in the queue.</b> ${p.name ? `A ${esc(p.name)} request will line up behind <b>${ahead}</b> of them.` : ''}
+    Marketing works on them in order of priority, then deadline.</div>`;
+  $('#aheadNote').className = 'notice ' + (active.length >= 10 ? 'warn' : 'info');
+  if (p.name){
+    const min = C.earliest[p.name];
+    $('#fDeadline').min = min;
+    if ($('#fDeadline').value && $('#fDeadline').value < min) $('#fDeadline').value = '';
+    $('#deadlineHelp').textContent = `${p.name} requests need at least ${p.days} working days. Earliest date you can pick: ${fmtDate(min)}.`;
+    $('#whyWrap').hidden = !p.needsReason;
+    $('#whyLvl').textContent = p.name;
+  }
+}
+
+/* files */
+const drop = $('#drop'), input = $('#fileInput');
+drop.addEventListener('click', () => input.click());
+drop.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' '){ e.preventDefault(); input.click(); } });
+['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
+function addFiles(list){ files.push(...Array.from(list)); renderFiles(); }
+const mb = b => (b/1048576).toFixed(b < 1048576 ? 2 : 1) + ' MB';
+function renderFiles(){
+  const max = D.config.maxFileMb * 1048576;
+  $('#fileList').innerHTML = files.map((f,i) => `<li class="${f.size>max?'bad':''}"><span class="nm">${esc(f.name)}</span><span class="t2 mono">${f.size>max?'too big · ':''}${mb(f.size)}</span>
+    <button type="button" class="x" data-rm="${i}" aria-label="Remove ${esc(f.name)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>`).join('');
+}
+$('#fileList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b){ files.splice(+b.dataset.rm,1); renderFiles(); } });
+const toB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
+
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const C = D.config, err = $('#formErr'); err.hidden = true;
+  const p = pr(selPrio());
+  const v = { name: $('#fName').value.trim(), department: $('#fDept').value, title: $('#fTitle').value.trim(), type: $('#fType').value,
+    description: $('#fDesc').value.trim(), priority: p.name || '', justification: $('#fWhy').value.trim(), deadline: $('#fDeadline').value, links: $('#fLinks').value.trim() };
+  const problems = [];
+  if (!v.name) problems.push('your name'); if (!v.department) problems.push('your team');
+  if (!v.title) problems.push('a title'); if (!v.type) problems.push('the type of request');
+  if (!v.description) problems.push('the details'); if (!v.priority) problems.push('a priority');
+  if (!v.deadline) problems.push('a deadline');
+  if (p.needsReason && v.justification.length < 15) problems.push(`why this is ${p.name}`);
+  const tooBig = files.filter(f => f.size > C.maxFileMb*1048576);
+  let msg = problems.length ? 'Please add ' + problems.join(', ') + '.' : '';
+  if (v.deadline && p.name && v.deadline < C.earliest[p.name]) msg += ` ${p.name} needs a deadline on or after ${fmtDate(C.earliest[p.name])}.`;
+  if (tooBig.length) msg += ` Remove files over ${C.maxFileMb} MB and paste a link to them instead.`;
+  if (msg){ err.innerHTML = esc(msg.trim()); err.hidden = false; err.scrollIntoView({block:'center', behavior:'smooth'}); return; }
+
+  try { localStorage.setItem('mq_name', v.name); localStorage.setItem('mq_dept', v.department); } catch(_){}
+  const btn = $('#submitBtn'); btn.disabled = true;
+  const prog = $('#prog'), bar = prog.firstElementChild, txt = $('#progTxt');
+  prog.hidden = false; bar.style.width = '5%'; txt.textContent = 'Creating request…';
+  try {
+    const { id } = await api('createRequest', v);
+    for (let i = 0; i < files.length; i++){
+      txt.textContent = `Uploading ${i+1} of ${files.length}…`;
+      await api('uploadFile', id, { name: files[i].name, mimeType: files[i].type, data: await toB64(files[i]) });
+      bar.style.width = (5 + 90*(i+1)/files.length) + '%';
+    }
+    txt.textContent = 'Finishing…';
+    D = await api('finishRequest', id);
+    bar.style.width = '100%';
+    const mine = D.requests.find(r => r.id === id) || {};
+    const sent = files.length;
+    files = []; renderFiles(); $('#form').reset(); buildForm(); render();
+    $('#form').hidden = true; $('#success').hidden = false;
+    $('#sPos').textContent = '#' + (mine && mine.position || '—');
+    $('#sTitle').textContent = id + ' is in the queue';
+    $('#sText').textContent = `${mine.priority} priority, due ${fmtDate(mine.deadline)}. ${sent ? `${sent} file${sent===1?' is':'s are'} now in Marketing's Drive. ` : ''}We'll email you when the status changes.`;
+    window.scrollTo(0,0);
+  } catch(x){ err.textContent = x.message; err.hidden = false; }
+  finally { btn.disabled = false; prog.hidden = true; txt.textContent = ''; }
+});
+$('#anotherBtn').addEventListener('click', () => show('new'));
+
+/* ───────────── Demo backend (only used when the page is opened outside Apps Script) ───────────── */
+const Demo = (() => {
+  const pad = n => String(n).padStart(2,'0');
+  const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  const today = iso(new Date());
+  const shift = (n) => { const d = new Date(); d.setDate(d.getDate()+n); return iso(d); };
+  const work = (from, n) => { const [y,m,d] = from.split('-').map(Number); const x = new Date(y,m-1,d); let a = 0; while (a < n){ x.setDate(x.getDate()+1); if (x.getDay()%6) a++; } return iso(x); };
+  const cfg = {
+    appName: 'Marketing Request Queue',
+    priorities: [
+      {name:'Critical',days:2,rank:1,needsReason:true,hint:'Business is blocked or money/legal is at stake.'},
+      {name:'Urgent',days:5,rank:2,needsReason:true,hint:'Tied to a fixed launch or event date this week or next.'},
+      {name:'Normal',days:10,rank:3,needsReason:false,hint:'Planned work. Most requests belong here.'}],
+    criticalCap: 2,
+    types: ['Content syndication / Repost','Social media post','Poster / Print collateral','Event material','Video / Reel','Email blast / EDM','Website update','Other'],
+    statuses: ['Queued','In Progress','For Review','Done','On Hold','Declined'],
+    activeStatuses: ['Queued','In Progress','For Review'],
+    departments: ['Sales','Leasing','Property Management','HR','Finance','Operations','Executive Office','Other'],
+    maxFileMb: 20,
+  };
+  cfg.earliest = Object.fromEntries(cfg.priorities.map(p => [p.name, work(today, p.days)]));
+  const me = 'you@yourcompany.com';
+  const mk = (n, o) => Object.assign({ id:'MKT-'+pad(0)+pad(n), email:'someone@yourcompany.com', fileCount:3, links:'', assignedTo:'', note:'', justification:'', completedAt:'', description:'Sample request details.' }, o, { requestedPriority:o.requestedPriority||o.priority, requestedDeadline:o.requestedDeadline||o.deadline, updatedAt:o.submittedAt });
+  let rows = [
+    mk(31,{submittedAt:shift(-1),name:'Carla M.',department:'Sales',title:'Tower B turnover photos — FB + IG repost',type:'Content syndication / Repost',priority:'Critical',justification:'Turnover ceremony is Saturday; buyers were promised a feature post.',deadline:shift(2),status:'In Progress',assignedTo:'Jo (Social)',email:me}),
+    mk(29,{submittedAt:shift(-6),name:'Ramon D.',department:'Leasing',title:'Open-house flyer for the retail podium',type:'Poster / Print collateral',priority:'Urgent',justification:'Open house on the 12th, printing needs 2 days.',deadline:shift(4),status:'For Review',assignedTo:'Ana (Design)'}),
+    mk(32,{submittedAt:shift(0),name:'Liza P.',department:'HR',title:'Year-end party invite + teaser reel',type:'Video / Reel',requestedPriority:'Critical',priority:'Urgent',justification:'Party is soon.',note:'Moved to Urgent — the party is on Dec 19, so there is time to do this properly.',deadline:shift(7),requestedDeadline:shift(2),status:'Queued'}),
+    mk(30,{submittedAt:shift(-3),name:'Mark T.',department:'Property Management',title:'Water interruption advisory graphic',type:'Social media post',priority:'Urgent',justification:'Maynilad advisory, residents must be told 3 days before.',deadline:shift(5),status:'Queued'}),
+    mk(28,{submittedAt:shift(-8),name:'Bea S.',department:'Sales',title:'Monthly sales agent spotlight — November',type:'Social media post',priority:'Normal',deadline:shift(3),status:'Queued',fileCount:5}),
+    mk(33,{submittedAt:shift(0),name:'Jun R.',department:'Executive Office',title:'Q1 investor newsletter layout',type:'Email blast / EDM',priority:'Normal',deadline:shift(16),status:'Queued',fileCount:1}),
+    mk(27,{submittedAt:shift(-9),name:'Carla M.',department:'Sales',title:'Model unit photo set for website gallery',type:'Website update',priority:'Normal',deadline:shift(-1),status:'In Progress',assignedTo:'Paolo (Web)',email:me}),
+    mk(26,{submittedAt:shift(-12),name:'Nina G.',department:'Leasing',title:'Holiday greeting for tenants',type:'Social media post',priority:'Normal',deadline:shift(-2),status:'Done',completedAt:shift(-3)}),
+    mk(25,{submittedAt:shift(-14),name:'Mark T.',department:'Property Management',title:'Fire drill announcement poster',type:'Poster / Print collateral',priority:'Urgent',justification:'Drill scheduled by the city.',deadline:shift(-5),status:'Done',completedAt:shift(-6)}),
+    mk(24,{submittedAt:shift(-18),name:'Bea S.',department:'Sales',title:'Repost: Lamudi feature article',type:'Content syndication / Repost',priority:'Normal',deadline:shift(-6),status:'Done',completedAt:shift(-7)}),
+    mk(23,{submittedAt:shift(-20),name:'Ramon D.',department:'Leasing',title:'Brochure reprint with new floor plans',type:'Poster / Print collateral',priority:'Normal',deadline:shift(-8),status:'Done',completedAt:shift(-9)}),
+    mk(22,{submittedAt:shift(-21),name:'Liza P.',department:'HR',title:'Hiring post — leasing associates',type:'Social media post',priority:'Normal',deadline:shift(-10),status:'On Hold',note:'On hold until HR confirms headcount.'}),
+  ];
+  const active = s => cfg.activeStatuses.includes(s);
+  const data = () => {
+    const rank = r => cfg.priorities.find(p => p.name===r.priority).rank;
+    const act = rows.filter(r => active(r.status)).sort((a,b)=>rank(a)-rank(b)||a.deadline.localeCompare(b.deadline)||a.submittedAt.localeCompare(b.submittedAt));
+    return JSON.parse(JSON.stringify({ user:{email:me,isAdmin:true,canSubmit:true}, today, config:cfg,
+      criticalOpen: rows.filter(r => r.priority==='Critical' && active(r.status)).length,
+      requests: rows.map(r => ({...r, position: act.indexOf(r)+1 || null, overdue: active(r.status) && r.deadline < today, mine: r.email===me, folderUrl:'#' })) }));
+  };
+  const wait = v => new Promise(r => setTimeout(() => r(v), 250));
+  let n = 34;
+  return {
+    getAppData: () => wait(data()),
+    createRequest: v => { const id = 'MKT-00'+(n++); rows.push(mk(+id.slice(-2), {...v, submittedAt: today+'T09:00:00Z', status:'Queued', fileCount:0, email:me})); rows[rows.length-1].id = id; return wait({id}); },
+    uploadFile: id => { rows.find(r=>r.id===id).fileCount++; return wait(true); },
+    finishRequest: () => wait(data()),
+    updateRequest: (id, c) => { const r = rows.find(x=>x.id===id); Object.assign(r, c); if (c.status==='Done' && !r.completedAt) r.completedAt = today; if (c.status!=='Done') r.completedAt=''; return wait(data()); },
+  };
+})();
+
+load();
+</script>
+</body>
+</html>
